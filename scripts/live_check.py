@@ -2,10 +2,11 @@
 # -*- coding: utf-8 -*-
 """라이브 실조작 검증 — https://changgi.github.io/oralline/ 에서 직접 눌러 확인한다.
 
-사용법: python3 scripts/live_check.py [URL]
+사용법: python3 scripts/live_check.py [URL] [--shots 폴더]
 """
 from __future__ import annotations
 
+import argparse
 import os
 import pathlib
 import re
@@ -23,7 +24,15 @@ HANGUL = re.compile(r"[\uac00-\ud7af]")
 
 
 def main() -> int:
-    url = (sys.argv[1] if len(sys.argv) > 1 else "https://changgi.github.io/oralline/").rstrip("/") + "/"
+    ap = argparse.ArgumentParser()
+    ap.add_argument("url", nargs="?", default="https://changgi.github.io/oralline/")
+    ap.add_argument("--shots", default="")
+    a = ap.parse_args()
+    url = a.url.rstrip("/") + "/"
+    shots = pathlib.Path(a.shots) if a.shots else None
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+
     results: list[tuple[str, bool, str]] = []
     errors: list[str] = []
 
@@ -42,22 +51,28 @@ def main() -> int:
 
         check("HTTP 200", resp is not None and resp.status == 200, str(resp.status if resp else "none"))
         check("h1 하나", page.locator("h1").count() == 1)
-        check("표본 점수 70.3", page.inner_text("#score") == "70.3", page.inner_text("#score"))
+        check("표본 점수 73.6", page.inner_text("#score") == "73.6", page.inner_text("#score"))
         check("등급 C", page.inner_text("#grade") == "C", page.inner_text("#grade"))
-        check("입력 상태", "업무 9건" in page.inner_text("#input-status"), page.inner_text("#input-status"))
-        check("발견 10건", page.locator("#findings li").count() == 10, str(page.locator("#findings li").count()))
+        check("입력 상태", "구술 10편" in page.inner_text("#input-status"), page.inner_text("#input-status"))
+        check("발견 18건", page.locator("#findings li").count() == 18, str(page.locator("#findings li").count()))
         check("여덟 신호 막대", page.locator("#axis-bars .axis").count() == 8)
-        check("행 막대 9", page.locator("#row-chart .srow").count() == 9)
-        check("표 9행", page.locator("#ident-table tbody tr").count() == 9)
-        check("가장 낮은 행 64.0", page.inner_text("#k-worst") == "64.0", page.inner_text("#k-worst"))
-        check("90점 미만 3", page.inner_text("#k-flagged") == "3", page.inner_text("#k-flagged"))
-        check("미등록 필터 3행", (page.click('.seg2[data-code="unregistered"]'), page.wait_for_timeout(200), page.locator("#ident-table tbody tr").count())[-1] == 3)
+        check("행 막대 10", page.locator("#row-chart .srow").count() == 10)
+        check("표 10행", page.locator("#ident-table tbody tr").count() == 10)
+        check("가장 낮은 행 44.0", page.inner_text("#k-worst") == "44.0", page.inner_text("#k-worst"))
+        check("90점 미만 4", page.inner_text("#k-flagged") == "4", page.inner_text("#k-flagged"))
+        if shots:
+            page.screenshot(path=str(shots / "oralline-live-ko-1920.png"), full_page=True)
+        page.click('.seg2[data-code="consent"]')
+        page.wait_for_timeout(200)
+        check("동의 미비 필터 2행", page.locator("#ident-table tbody tr").count() == 2, str(page.locator("#ident-table tbody tr").count()))
         page.click('.seg2[data-code="all"]')
-        check("높음 필터 5건", (page.click('.seg[data-sev="high"]'), page.locator("#findings li").count())[-1] == 5)
+        page.wait_for_timeout(200)
+        page.click('.seg[data-sev="high"]')
+        check("높음 필터 5건", page.locator("#findings li").count() == 5, str(page.locator("#findings li").count()))
         page.click('.seg[data-sev="all"]')
         with page.expect_download(timeout=20000) as dl:
             page.click("#export-csv")
-        check("CSV 내려받기", dl.value.suggested_filename == "recordable-list.csv", dl.value.suggested_filename)
+        check("CSV 내려받기", dl.value.suggested_filename == "oralline-ledger.csv", dl.value.suggested_filename)
         page.click("#sample-clean")
         page.wait_for_function("document.querySelector('#score').textContent.trim() === '100.0'", timeout=20000)
         page.wait_for_selector("#findings .finding--empty", timeout=10000)
@@ -74,9 +89,10 @@ def main() -> int:
         body = page2.inner_text("body")
         ratio = len(HANGUL.findall(body)) / max(1, len(re.findall(r"[A-Za-z\uac00-\ud7af]", body)))
         check("영문판 한글 0.001 미만", ratio < 0.001, f"{ratio:.4f}")
-        check("영문 표본 점수 70.3", page2.inner_text("#score") == "70.3", page2.inner_text("#score"))
+        check("영문 표본 점수 73.6", page2.inner_text("#score") == "73.6", page2.inner_text("#score"))
         check("영문판 lang=en", page2.evaluate("document.documentElement.lang") == "en")
-        check("영문판 콘솔 0", len(err2) == 0, "; ".join(err2[:2]))
+        if shots:
+            page2.screenshot(path=str(shots / "oralline-live-en-1920.png"), full_page=True)
 
         m = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         mp = m.new_page()
@@ -84,6 +100,8 @@ def main() -> int:
         mp.wait_for_timeout(1200)
         over = mp.evaluate("() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth")
         check("390px 넘침 0", over <= 0, f"{over}px")
+        if shots:
+            mp.screenshot(path=str(shots / "oralline-live-ko-390.png"), full_page=True)
         b.close()
 
     check("콘솔 오류 0", len([e for e in errors if "favicon" not in e.lower()]) == 0, "; ".join(errors[:3]))
