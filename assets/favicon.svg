@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Oralline">
+<rect width="64" height="64" rx="13" fill="#1f4547"/>
+<path d="M14 32h4M22 24v16M30 18v28M38 22v20M46 28v8M52 32h2" stroke="#eef6f5" stroke-width="3.4" stroke-linecap="round"/>
+<circle cx="30" cy="46" r="5" fill="#8a3b2a"/>
+<path d="M27.6 46l1.8 1.8 3.4-3.8" stroke="#eef6f5" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

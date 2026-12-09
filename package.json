@@ -1,0 +1,16 @@
+{
+  "name": "oralline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Oralline — 구술채록 대장의 동의·원본·전사·화자·사실 확인·이용 조건·보존을 여덟 신호로 판정하는 정적 도구 (KO/EN, 전송 0)",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run --pool=forks",
+    "e2e": "python3 scripts/e2e_check.py",
+    "check": "python3 harness/check.py"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.9"
+  }
+}
